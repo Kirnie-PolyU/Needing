@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>真实需求雷达 · 各行业用户真实需求看板</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <div class="hero-head">
+        <div>
+          <h1>📡 真实需求雷达</h1>
+          <p class="subtitle">
+            来自知乎、微博、小红书、百度、黑猫投诉等平台的<strong>真实用户吐槽与求助</strong>，
+            每条都附原始来源链接，点击即可核实——帮你找到值得开发的方向。
+          </p>
+        </div>
+        <div class="hero-actions">
+          <button id="btnFetchHot" class="btn btn-primary">🔄 检索最新需求</button>
+          <button id="btnAdd" class="btn btn-ghost">＋ 手动录入</button>
+          <button id="btnExport" class="btn btn-ghost">导出 JSON</button>
+        </div>
+      </div>
+      <div class="stats" id="stats"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 工具栏 -->
+    <section class="toolbar">
+      <input type="text" id="searchInput" placeholder="🔍 搜索需求关键词，如：陪诊 / 抽成 / 租房…" />
+      <select id="sortSelect">
+        <option value="heat">按热度排序</option>
+        <option value="date">按采集时间排序</option>
+        <option value="industry">按行业排序</option>
+      </select>
+      <select id="platformSelect">
+        <option value="">全部来源平台</option>
+      </select>
+    </section>
+
+    <!-- 行业筛选 -->
+    <section class="chips" id="industryChips"></section>
+
+    <!-- 需求卡片列表 -->
+    <section class="grid" id="grid"></section>
+    <div class="empty" id="empty" hidden>没有匹配的需求，试试换个关键词，或点击右上角“录入新需求”。</div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>
+        数据来源说明：本看板条目均采集自公开网络内容（知乎、微博、小红书、百度、头条、黑猫投诉等），
+        每条附来源链接，请在开发决策前点击来源核实原文。热度为基于讨论规模的相对评估值。
+      </p>
+    </div>
+  </footer>
+
+  <!-- 录入需求弹窗 -->
+  <div class="modal-mask" id="modalMask" hidden>
+    <div class="modal">
+      <div class="modal-head">
+        <h3>录入新需求</h3>
+        <button class="modal-close" id="btnCloseModal">✕</button>
+      </div>
+      <form id="demandForm">
+        <label>需求标题 *</label>
+        <input type="text" name="title" required placeholder="一句话描述用户的真实痛点" />
+
+        <div class="form-row">
+          <div>
+            <label>所属行业 *</label>
+            <select name="industrySelect" id="industrySelect" required>
+              <option value="" disabled selected>请选择行业</option>
+            </select>
+            <input type="text" name="industry" id="industryNew" placeholder="输入新行业名称" hidden />
+          </div>
+          <div>
+            <label>热度 (0-100)</label>
+            <input type="number" name="heat" min="0" max="100" value="60" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div>
+            <label>来源平台（逗号分隔）</label>
+            <input type="text" name="platforms" placeholder="如：微博, 知乎" />
+          </div>
+          <div>
+            <label>目标用户</label>
+            <input type="text" name="user" placeholder="如：独居老人、上班族" />
+          </div>
+        </div>
+
+        <label>需求描述 *</label>
+        <textarea name="summary" required placeholder="用户遇到了什么问题？现状是什么？"></textarea>
+
+        <label>用户原话（引用吐槽/求助原文）</label>
+        <textarea name="quote" placeholder="越原汁原味越好"></textarea>
+
+        <label>数据证据（每行一条）</label>
+        <textarea name="evidence" placeholder="如：相关话题讨论量 100 万+&#10;某调研显示 60% 用户……"></textarea>
+
+        <label>开发机会建议</label>
+        <input type="text" name="opportunity" placeholder="可以做什么产品来解决？" />
+
+        <label>来源链接 *</label>
+        <input type="url" name="sourceUrl" required placeholder="https:// （知乎/微博/百度等原文链接）" />
+
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" id="btnCancel">取消</button>
+          <button type="submit" class="btn btn-primary">保存需求</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 实时检索结果弹窗 -->
+  <div class="modal-mask" id="hotMask" hidden>
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <h3>🔄 最新需求信号</h3>
+        <button class="modal-close" id="btnCloseHot">✕</button>
+      </div>
+      <p class="hot-tip">
+        实时聚合<strong>微博热搜 · 知乎热榜 · 百度热搜 · 头条热榜</strong>，
+        含需求信号（需求/吐槽/求助/求推荐等）的条目已置顶并标红。
+        点击“加入看板”会自动预填录入表单，补充信息后保存即可。
+      </p>
+      <div class="hot-toolbar">
+        <input type="text" id="hotKw" placeholder="按关键词过滤，如：医疗 / 租房 / 外卖…" />
+        <button type="button" class="btn btn-primary" id="btnReFetch">重新检索</button>
+      </div>
+      <div id="hotList" class="hot-list"></div>
+      <div class="hot-meta" id="hotMeta"></div>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
